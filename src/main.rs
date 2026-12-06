@@ -13,6 +13,7 @@ mod markdown;
 #[cfg(any(not(target_os = "macos"), test))]
 mod menu_bar;
 mod menus;
+mod mode;
 mod scrollbar;
 mod theme;
 mod view;
@@ -272,6 +273,14 @@ fn key_bindings() -> Vec<KeyBinding> {
         "ctrl-0" => ResetFontSize,
         "shift-cmd-v" => ToggleMarkdownPreview,
         "shift-ctrl-v" => ToggleMarkdownPreview,
+        "alt-z" => ToggleWordWrap,
+    );
+
+    // Mode-friendly extras.
+    bind!(
+        Some("Editor"),
+        "ctrl-k" => KillLine,
+        "ctrl-u" => Yank,
     );
 
     bindings

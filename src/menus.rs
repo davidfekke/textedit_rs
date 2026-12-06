@@ -4,7 +4,20 @@ use gpui::{Menu, MenuItem};
 
 use crate::actions::*;
 
+#[cfg(any(not(target_os = "macos"), test))]
 pub fn editor_menus() -> Vec<Menu> {
+    editor_menus_with_word_wrap(false)
+}
+
+/// The shared editor menus, with a checkmark shown beside Word Wrap when it is
+/// active. GPUI's `MenuItem` has no checked state, so the checkmark is part of
+/// the item's title.
+pub fn editor_menus_with_word_wrap(word_wrap: bool) -> Vec<Menu> {
+    let word_wrap_name = if word_wrap {
+        "✓ Toggle Word Wrap"
+    } else {
+        "Toggle Word Wrap"
+    };
     vec![
         Menu {
             name: "File".into(),
@@ -46,7 +59,7 @@ pub fn editor_menus() -> Vec<Menu> {
         Menu {
             name: "View".into(),
             items: vec![
-                MenuItem::action("Toggle Word Wrap", ToggleWordWrap),
+                MenuItem::action(word_wrap_name, ToggleWordWrap),
                 MenuItem::action("Toggle Markdown Preview", ToggleMarkdownPreview),
                 MenuItem::separator(),
                 MenuItem::action("Zoom In", IncreaseFontSize),
@@ -54,10 +67,23 @@ pub fn editor_menus() -> Vec<Menu> {
                 MenuItem::action("Reset Zoom", ResetFontSize),
             ],
         },
+        Menu {
+            name: "Mode".into(),
+            items: vec![
+                MenuItem::action("Standard", SetStandardMode),
+                MenuItem::action("Vim", SetVimMode),
+                MenuItem::action("Emacs", SetEmacsMode),
+                MenuItem::action("Nano", SetNanoMode),
+            ],
+        },
     ]
 }
 
 pub fn native_menus() -> Vec<Menu> {
+    native_menus_with_word_wrap(false)
+}
+
+pub fn native_menus_with_word_wrap(word_wrap: bool) -> Vec<Menu> {
     let mut menus = Vec::new();
     // AppKit reserves the first menu for the application name. Without this,
     // File's commands appear under "ters" and there is no visible File menu.
@@ -66,6 +92,6 @@ pub fn native_menus() -> Vec<Menu> {
         name: "ters".into(),
         items: vec![MenuItem::action("Quit ters", QuitApp)],
     });
-    menus.extend(editor_menus());
+    menus.extend(editor_menus_with_word_wrap(word_wrap));
     menus
 }

@@ -20,13 +20,14 @@ use unicode_segmentation::UnicodeSegmentation;
 #[cfg(any(not(target_os = "macos"), test))]
 use gpui::AppContext;
 
+use crate::mode::{EditingMode, VimState};
 use crate::theme::{FONT_SIZE, LINE_HEIGHT, TAB_WIDTH, Theme};
 
 const MAX_UNDO: usize = 250;
 const UNDO_GROUP: Duration = Duration::from_millis(700);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum EditKind {
+pub(crate) enum EditKind {
     Insert,
     Delete,
     Other,
@@ -251,6 +252,8 @@ pub struct Editor {
     pub allow_close: bool,
     pub prompt_open: bool,
     pub pending_after_save: Option<PendingAction>,
+    pub editing_mode: EditingMode,
+    pub vim: VimState,
     is_selecting: bool,
     undo: Vec<Snapshot>,
     redo: Vec<Snapshot>,
@@ -308,6 +311,8 @@ impl Editor {
             allow_close: false,
             prompt_open: false,
             pending_after_save: None,
+            editing_mode: EditingMode::default(),
+            vim: VimState::default(),
             is_selecting: false,
             undo: Vec::new(),
             redo: Vec::new(),
@@ -397,7 +402,7 @@ impl Editor {
         }
     }
 
-    pub fn line_range(&self, line: usize) -> Range<usize> {
+    pub(crate) fn line_range(&self, line: usize) -> Range<usize> {
         let start = *self.line_starts.get(line).unwrap_or(&self.text.len());
         let end = if line + 1 < self.line_starts.len() {
             self.line_starts[line + 1] - 1
@@ -571,6 +576,16 @@ impl Editor {
     // ------------------------------------------------------------------
     // Mutation
     // ------------------------------------------------------------------
+
+    pub(crate) fn edit_range_public(
+        &mut self,
+        range: Range<usize>,
+        new_text: &str,
+        kind: EditKind,
+        cx: &mut Context<Self>,
+    ) {
+        self.edit_range(range, new_text, kind, cx);
+    }
 
     fn edit_range(
         &mut self,
@@ -1386,7 +1401,7 @@ impl Editor {
     // Files
     // ------------------------------------------------------------------
 
-    fn set_status(&mut self, message: impl Into<String>, error: bool) {
+    pub(crate) fn set_status(&mut self, message: impl Into<String>, error: bool) {
         self.status_message = Some((message.into(), Instant::now(), error));
     }
 
@@ -1743,6 +1758,9 @@ impl EntityInputHandler for Editor {
             self.goto_input(new_text, cx);
             return;
         }
+        if self.handle_vim_text_input(new_text, cx) {
+            return;
+        }
         let range = range_utf16
             .as_ref()
             .map(|range| self.range_from_utf16(range))
@@ -1771,6 +1789,9 @@ impl EntityInputHandler for Editor {
         }
         if self.goto.is_some() {
             self.goto_input(new_text, cx);
+            return;
+        }
+        if self.handle_vim_text_input(new_text, cx) {
             return;
         }
         let range = range_utf16

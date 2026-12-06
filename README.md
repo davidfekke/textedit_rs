@@ -22,7 +22,7 @@ ters .bashrc
 - Find and replace, including replace-all.
 - Go to line.
 - Zoom in/out/reset.
-- Optional word wrap from the View menu, adapting to the editor pane's width.
+- Optional word wrap from the View menu (with a checkmark when active), adapting to the editor pane's width.
 - Live Markdown preview beside the editor, with a magnifying-glass toggle button.
 - Line numbers, current-line highlight, selection highlight and match highlight.
 - Horizontal and vertical scrolling for long lines and large files, with draggable scrollbars.
@@ -31,9 +31,10 @@ ters .bashrc
 - Unsaved-changes prompt before closing, creating a new buffer or opening another file.
 
 Tabs are expanded to four spaces for display and insertion. Choose **View → Toggle
-Word Wrap** to wrap long lines to the editor pane's width. Wrapping is off by default;
-turn it off again to scroll long lines horizontally. Wrapping keeps the document's
-original line numbers and does not insert line breaks into the saved text.
+Word Wrap** (or press `Alt+Z`) to wrap long lines to the editor pane's width. A
+checkmark appears beside the menu item while wrapping is on. Wrapping is off by
+default; turn it off again to scroll long lines horizontally. Wrapping keeps the
+document's original line numbers and does not insert line breaks into the saved text.
 
 Click **Markdown preview** in the toolbar, choose **View → Toggle Markdown Preview**,
 or press **Cmd/Ctrl+Shift+V** to show the rendered document on the right. Keep
@@ -134,6 +135,7 @@ On macOS use `Cmd`; on Windows and Linux use `Ctrl`.
 | Replace | `Cmd+Alt+F` (macOS), `Ctrl+H` |
 | Go to line | `Cmd/Ctrl+G` |
 | Zoom in / out / reset | `Cmd/Ctrl+=` / `-` / `0` |
+| Toggle word wrap | `Alt+Z` |
 | Toggle Markdown preview | `Cmd/Ctrl+Shift+V` |
 | Move by word | `Alt+Left/Right` or `Ctrl+Left/Right` |
 | Start/end of line | `Home` / `End` (or `Cmd+Left/Right`) |

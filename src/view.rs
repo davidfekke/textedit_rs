@@ -204,6 +204,12 @@ impl Render for Editor {
                 on_scroll_line_down,
                 on_scroll_page_up,
                 on_scroll_page_down,
+                on_set_standard_mode,
+                on_set_vim_mode,
+                on_set_emacs_mode,
+                on_set_nano_mode,
+                on_kill_line,
+                on_yank,
             ]
         );
 
@@ -312,6 +318,7 @@ impl Editor {
             .flex()
             .items_center()
             .gap_3()
+            .child(div().text_color(theme.accent).child(self.editing_mode_label()))
             .child(div().child(if selected_chars > 0 {
                 format!("{selected_chars} selected")
             } else {
@@ -513,7 +520,12 @@ impl Editor {
     }
 
     fn on_open(&mut self, _: &OpenFile, window: &mut Window, cx: &mut Context<Self>) {
-        self.confirm_unsaved(window, cx, PendingAction::Open);
+        if self.editing_mode == crate::mode::EditingMode::Nano {
+            // Nano: Ctrl-O is "Write Out" (save).
+            self.save(window, cx);
+        } else {
+            self.confirm_unsaved(window, cx, PendingAction::Open);
+        }
     }
 
     fn on_save(&mut self, _: &Save, window: &mut Window, cx: &mut Context<Self>) {
@@ -537,11 +549,28 @@ impl Editor {
     }
 
     fn on_redo(&mut self, _: &Redo, _window: &mut Window, cx: &mut Context<Self>) {
-        self.redo(cx);
+        if self.editing_mode == crate::mode::EditingMode::Emacs {
+            // Emacs: Ctrl-Y is yank (paste).
+            self.paste(cx);
+        } else {
+            self.redo(cx);
+        }
     }
 
     fn on_select_all(&mut self, _: &SelectAll, _window: &mut Window, cx: &mut Context<Self>) {
-        self.select_all(cx);
+        match self.editing_mode {
+            crate::mode::EditingMode::Emacs | crate::mode::EditingMode::Nano => {
+                // Emacs/Nano: Ctrl-A moves to beginning of line.
+                self.move_line_start(false, cx);
+            }
+            crate::mode::EditingMode::Vim => {
+                // In Vim, ignore select-all binding (visual mode uses other keys).
+                if self.vim.mode == crate::mode::VimMode::Insert {
+                    self.select_all(cx);
+                }
+            }
+            crate::mode::EditingMode::Standard => self.select_all(cx),
+        }
     }
 
     fn on_copy(&mut self, _: &Copy, _window: &mut Window, cx: &mut Context<Self>) {
@@ -573,6 +602,13 @@ impl Editor {
             self.goto_backspace(cx);
         } else if self.find.open && self.find.focused {
             self.find_backspace(cx);
+        } else if self.vim_command_backspace(cx) {
+            // handled
+        } else if self.editing_mode == crate::mode::EditingMode::Vim
+            && self.vim.mode != crate::mode::VimMode::Insert
+        {
+            // In Vim normal/visual, backspace moves left (common behavior).
+            self.move_left(false, cx);
         } else {
             self.backspace(cx);
         }
@@ -602,6 +638,42 @@ impl Editor {
                 self.find_next(cx);
             } else {
                 self.replace_current(cx);
+            }
+        } else if self.editing_mode == crate::mode::EditingMode::Vim {
+            match self.vim.mode {
+                crate::mode::VimMode::Command => {
+                    // execute command
+                    let cmd = self.vim.command_line.trim().to_string();
+                    match cmd.as_str() {
+                        "w" => {
+                            // Can't save without window here; prompt user to use normal save.
+                            self.set_status("Use Save (Ctrl+S / Cmd+S)".to_string(), false);
+                            self.vim_enter_normal(cx);
+                        }
+                        "q" => {
+                            self.set_status("Use Close Window (Ctrl+W / Cmd+W)".to_string(), false);
+                            self.vim_enter_normal(cx);
+                        }
+                        "wq" | "x" => {
+                            self.set_status("Use Save then Close Window".to_string(), false);
+                            self.vim_enter_normal(cx);
+                        }
+                        "q!" => {
+                            self.allow_close = true;
+                            self.set_status("Force-close enabled for next close".to_string(), false);
+                            self.vim_enter_normal(cx);
+                        }
+                        "" => self.vim_enter_normal(cx),
+                        _ => {
+                            self.set_status(format!("Unknown command: :{}", cmd), true);
+                            self.vim_enter_normal(cx);
+                        }
+                    }
+                }
+                crate::mode::VimMode::Normal | crate::mode::VimMode::Visual | crate::mode::VimMode::VisualLine => {
+                    // no-op in normal mode
+                }
+                crate::mode::VimMode::Insert => self.insert_newline(cx),
             }
         } else {
             self.insert_newline(cx);
@@ -865,6 +937,21 @@ impl Editor {
             cx.notify();
         } else if self.find.open {
             self.close_find(cx);
+        } else if self.editing_mode == crate::mode::EditingMode::Vim {
+            match self.vim.mode {
+                crate::mode::VimMode::Insert
+                | crate::mode::VimMode::Visual
+                | crate::mode::VimMode::VisualLine
+                | crate::mode::VimMode::Command => {
+                    self.vim_enter_normal(cx);
+                }
+                crate::mode::VimMode::Normal => {
+                    if self.has_selection() {
+                        let cursor = self.cursor;
+                        self.move_to(cursor, false, cx);
+                    }
+                }
+            }
         } else if self.has_selection() {
             let cursor = self.cursor;
             self.move_to(cursor, false, cx);
@@ -903,6 +990,19 @@ impl Editor {
         self.scroll_left = 0.0;
         self.scrollbar_drag = None;
         self.ensure_cursor_visible();
+
+        // Keep the checkmark beside "Toggle Word Wrap" in sync. The in-window
+        // menu bar draws it itself; macOS needs the native menu rebuilt because
+        // GPUI menu items are immutable once created.
+        #[cfg(any(not(target_os = "macos"), test))]
+        {
+            let word_wrap = self.word_wrap;
+            self.menu_bar
+                .update(cx, |bar, cx| bar.set_word_wrap(word_wrap, cx));
+        }
+        #[cfg(all(target_os = "macos", not(test)))]
+        cx.set_menus(crate::menus::native_menus_with_word_wrap(self.word_wrap));
+
         cx.notify();
     }
 
@@ -1638,5 +1738,75 @@ impl Element for EditorElement {
                 cx.notify();
             }
         });
+    }
+}
+
+impl Editor {
+    fn on_set_standard_mode(
+        &mut self,
+        _: &SetStandardMode,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.set_editing_mode(crate::mode::EditingMode::Standard, cx);
+    }
+
+    fn on_set_vim_mode(&mut self, _: &SetVimMode, _window: &mut Window, cx: &mut Context<Self>) {
+        self.set_editing_mode(crate::mode::EditingMode::Vim, cx);
+    }
+
+    fn on_set_emacs_mode(
+        &mut self,
+        _: &SetEmacsMode,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.set_editing_mode(crate::mode::EditingMode::Emacs, cx);
+    }
+
+    fn on_set_nano_mode(
+        &mut self,
+        _: &SetNanoMode,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.set_editing_mode(crate::mode::EditingMode::Nano, cx);
+    }
+
+    fn on_kill_line(&mut self, _: &KillLine, _window: &mut Window, cx: &mut Context<Self>) {
+        if self.editing_mode == crate::mode::EditingMode::Nano {
+            // Nano: cut whole line.
+            let line = self.line_of(self.cursor);
+            let range = self.line_range_including_newline(line);
+            let text = self.text[range.clone()].to_string();
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+            self.edit_range_public(range, "", crate::editor::EditKind::Delete, cx);
+            self.anchor = self.cursor;
+            return;
+        }
+
+        // Emacs/Standard: kill to end of line (or newline if at EOL).
+        if self.has_selection() {
+            self.cut(cx);
+            return;
+        }
+        let line = self.line_of(self.cursor);
+        let line_end = self.line_range(line).end;
+        let range = if self.cursor < line_end {
+            self.cursor..line_end
+        } else if line_end < self.text.len() {
+            // at EOL, kill the newline
+            line_end..(line_end + 1)
+        } else {
+            return;
+        };
+        let text = self.text[range.clone()].to_string();
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+        self.edit_range_public(range, "", crate::editor::EditKind::Delete, cx);
+    }
+
+    fn on_yank(&mut self, _: &Yank, _window: &mut Window, cx: &mut Context<Self>) {
+        // Emacs yank / Nano uncut = paste.
+        self.paste(cx);
     }
 }

@@ -5,7 +5,7 @@ use gpui::{
     MouseButton, Render, Window, actions, anchored, deferred, div, point, prelude::*, px,
 };
 
-use crate::{menus::editor_menus, theme::Theme};
+use crate::{actions::ToggleWordWrap, menus::editor_menus, theme::Theme};
 
 actions!(menu_bar, [ToggleFileMenu]);
 
@@ -18,12 +18,18 @@ pub struct MenuBar {
     focus_handle: FocusHandle,
     editor_focus: FocusHandle,
     theme: Theme,
+    word_wrap: bool,
 }
 
 impl MenuBar {
     #[cfg(test)]
     pub fn active_menu(&self) -> Option<&str> {
         self.open.map(|index| self.menus[index].name.as_ref())
+    }
+
+    #[cfg(test)]
+    pub fn word_wrap_checked(&self) -> bool {
+        self.word_wrap
     }
 
     pub fn new(editor_focus: FocusHandle, cx: &mut Context<Self>) -> Self {
@@ -34,6 +40,15 @@ impl MenuBar {
             focus_handle: cx.focus_handle().tab_stop(false),
             editor_focus,
             theme: Theme::default(),
+            word_wrap: false,
+        }
+    }
+
+    /// Keep the View menu's checkmark in sync with the editor.
+    pub fn set_word_wrap(&mut self, word_wrap: bool, cx: &mut Context<Self>) {
+        if self.word_wrap != word_wrap {
+            self.word_wrap = word_wrap;
+            cx.notify();
         }
     }
 
@@ -131,6 +146,7 @@ impl MenuBar {
                 }
                 MenuItem::Action { name, action, .. } => {
                     let action = action.boxed_clone();
+                    let checked = self.word_wrap && action.as_ref().partial_eq(&ToggleWordWrap);
                     let shortcut = window
                         .bindings_for_action_in(action.as_ref(), &self.editor_focus)
                         .into_iter()
@@ -176,7 +192,24 @@ impl MenuBar {
                                 cx.stop_propagation();
                                 this.dispatch(action.boxed_clone(), window, cx);
                             }))
-                            .child(name.clone())
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_2()
+                                    .child({
+                                        let check = div()
+                                            .w(px(14.0))
+                                            .text_color(theme.accent)
+                                            .child(if checked { "✓" } else { "" });
+                                        if checked {
+                                            check.debug_selector(|| "word-wrap-check".into())
+                                        } else {
+                                            check
+                                        }
+                                    })
+                                    .child(name.clone()),
+                            )
                             .child(
                                 div()
                                     .text_color(theme.dim)

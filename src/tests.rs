@@ -133,6 +133,36 @@ fn view_menu_toggles_word_wrap_without_editing_the_document(cx: &mut TestAppCont
 }
 
 #[gpui::test]
+fn word_wrap_shortcut_toggles_and_updates_the_view_menu_checkmark(cx: &mut TestAppContext) {
+    let (editor, cx) = open(cx, "alpha beta gamma delta", None);
+    draw(cx);
+
+    assert!(!cx.read(|app| editor.read(app).word_wrap));
+    assert!(!cx.read(|app| editor.read(app).menu_bar.read(app).word_wrap_checked()));
+
+    // Alt+Z turns wrapping on and the View menu gains a checkmark.
+    cx.simulate_keystrokes("alt-z");
+    draw(cx);
+    assert!(cx.read(|app| editor.read(app).word_wrap));
+    assert!(cx.read(|app| editor.read(app).menu_bar.read(app).word_wrap_checked()));
+
+    click_menu_control(cx, "menu-View");
+    draw(cx);
+    assert!(cx.debug_bounds("word-wrap-check").is_some());
+
+    // Choosing the menu item turns wrapping off and clears the checkmark.
+    click_menu_control(cx, "menu-item-Toggle Word Wrap");
+    draw(cx);
+    assert!(!cx.read(|app| editor.read(app).word_wrap));
+    assert!(!cx.read(|app| editor.read(app).menu_bar.read(app).word_wrap_checked()));
+
+    // The shortcut is a true toggle.
+    cx.simulate_keystrokes("alt-z");
+    draw(cx);
+    assert!(cx.read(|app| editor.read(app).word_wrap));
+}
+
+#[gpui::test]
 fn word_wrap_reflows_for_resize_zoom_and_preview(cx: &mut TestAppContext) {
     let (editor, cx) = open(cx, &"one two three four five ".repeat(100), None);
     cx.dispatch_action(ToggleWordWrap);

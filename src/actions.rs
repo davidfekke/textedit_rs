@@ -69,5 +69,13 @@ actions!(
         ScrollLineDown,
         ScrollPageUp,
         ScrollPageDown,
+        // Editing modes
+        SetStandardMode,
+        SetVimMode,
+        SetEmacsMode,
+        SetNanoMode,
+        // Mode-friendly commands
+        KillLine,
+        Yank,
     ]
 );
