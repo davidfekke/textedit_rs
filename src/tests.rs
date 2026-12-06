@@ -504,7 +504,14 @@ fn markdown_panes_scroll_independently(cx: &mut TestAppContext) {
 fn native_file_menu_has_its_own_top_level_slot() {
     let menus = crate::menus::native_menus();
     let file_index = if cfg!(target_os = "macos") {
-        assert_eq!(menus[0].name.as_ref(), "ters");
+        assert_eq!(menus[0].name.as_ref(), "Ters");
+        assert!(menus[0].items.iter().any(|item| {
+            matches!(
+                item,
+                gpui::MenuItem::Action { name, action, .. }
+                    if name.as_ref() == "About Ters" && action.as_any().is::<ShowAbout>()
+            )
+        }));
         1
     } else {
         0
@@ -513,6 +520,29 @@ fn native_file_menu_has_its_own_top_level_slot() {
     assert!(menus[file_index].items.iter().any(|item| {
         matches!(item, gpui::MenuItem::Action { action, .. } if action.as_any().is::<OpenFile>())
     }));
+}
+
+#[gpui::test]
+fn about_menu_opens_and_dismisses_dialog(cx: &mut TestAppContext) {
+    let (editor, cx) = open(cx, "original", None);
+
+    click_menu_control(cx, "menu-Help");
+    click_menu_control(cx, "menu-item-About Ters");
+    draw(cx);
+
+    assert!(cx.read(|app| editor.read(app).about_open));
+    assert!(cx.debug_bounds("about-dialog").is_some());
+    assert_eq!(text(cx, &editor), "original");
+
+    cx.simulate_keystrokes("escape");
+    draw(cx);
+    assert!(!cx.read(|app| editor.read(app).about_open));
+
+    click_menu_control(cx, "menu-Help");
+    click_menu_control(cx, "menu-item-About Ters");
+    draw(cx);
+    click_menu_control(cx, "about-close");
+    assert!(!cx.read(|app| editor.read(app).about_open));
 }
 
 #[gpui::test]
@@ -1195,7 +1225,7 @@ fn window_title_reflects_path_and_dirt(cx: &mut TestAppContext) {
 
     assert_eq!(
         cx.window_title().as_deref(),
-        Some("/tmp/ters-note.txt — ters")
+        Some("/tmp/ters-note.txt — Ters")
     );
 
     edit(cx, &editor, |editor, cx| editor.insert_text("x", cx));
@@ -1203,7 +1233,7 @@ fn window_title_reflects_path_and_dirt(cx: &mut TestAppContext) {
 
     assert_eq!(
         cx.window_title().as_deref(),
-        Some("/tmp/ters-note.txt • — ters")
+        Some("/tmp/ters-note.txt • — Ters")
     );
 }
 

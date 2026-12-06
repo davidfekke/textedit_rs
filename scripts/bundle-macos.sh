@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Build a macOS application bundle for ters.
+# Build a macOS application bundle for Ters.
 #
-#   scripts/bundle-macos.sh            # release build -> dist/ters.app
+#   scripts/bundle-macos.sh            # release build -> dist/Ters.app
 #   scripts/bundle-macos.sh --debug    # debug build
 #
 # The bundle includes a Dock icon generated from assets/icon.svg (or the
@@ -18,6 +18,7 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
 fi
 
 name="ters"
+display_name="Ters"
 version="$(grep -m1 '^version' Cargo.toml | sed -E 's/.*"(.*)".*/\1/')"
 
 profile="release"
@@ -27,7 +28,7 @@ if [[ "${1:-}" == "--debug" ]]; then
     cargo_args=""
 fi
 
-app="$root/dist/$name.app"
+app="$root/dist/$display_name.app"
 icns="$root/assets/$name.icns"
 
 echo "Building ($profile)…"
@@ -50,9 +51,9 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>$name</string>
+    <string>$display_name</string>
     <key>CFBundleDisplayName</key>
-    <string>$name</string>
+    <string>$display_name</string>
     <key>CFBundleIdentifier</key>
     <string>dev.ters.editor</string>
     <key>CFBundleExecutable</key>

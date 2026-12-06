@@ -2,7 +2,7 @@
 name = "textedit_rs"
 version = "0.1.1"
 edition = "2024"
-description = "ters — a small cross-platform GUI text editor built with GPUI"
+description = "Ters — a small cross-platform GUI text editor built with GPUI"
 license = "MIT"
 
 [[bin]]
@@ -14,6 +14,9 @@ gpui = "0.2.2"
 unicode-segmentation = "1.12"
 anyhow = "1"
 pulldown-cmark = { version = "0.13", default-features = false }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc = "0.2"
 
 [dev-dependencies]
 gpui = { version = "0.2.2", features = ["test-support"] }

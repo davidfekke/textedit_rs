@@ -5,7 +5,11 @@ use gpui::{
     MouseButton, Render, Window, actions, anchored, deferred, div, point, prelude::*, px,
 };
 
-use crate::{actions::ToggleWordWrap, menus::editor_menus, theme::Theme};
+use crate::{
+    actions::{ShowAbout, ToggleWordWrap},
+    menus::{APP_NAME, editor_menus},
+    theme::Theme,
+};
 
 actions!(menu_bar, [ToggleFileMenu]);
 
@@ -33,8 +37,13 @@ impl MenuBar {
     }
 
     pub fn new(editor_focus: FocusHandle, cx: &mut Context<Self>) -> Self {
+        let mut menus = editor_menus();
+        menus.push(Menu {
+            name: "Help".into(),
+            items: vec![MenuItem::action(format!("About {APP_NAME}"), ShowAbout)],
+        });
         Self {
-            menus: editor_menus(),
+            menus,
             open: None,
             selected: 0,
             focus_handle: cx.focus_handle().tab_stop(false),

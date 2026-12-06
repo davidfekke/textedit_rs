@@ -251,6 +251,7 @@ pub struct Editor {
     pub status_message: Option<(String, Instant, bool)>,
     pub allow_close: bool,
     pub prompt_open: bool,
+    pub about_open: bool,
     pub pending_after_save: Option<PendingAction>,
     pub editing_mode: EditingMode,
     pub vim: VimState,
@@ -310,6 +311,7 @@ impl Editor {
             status_message: None,
             allow_close: false,
             prompt_open: false,
+            about_open: false,
             pending_after_save: None,
             editing_mode: EditingMode::default(),
             vim: VimState::default(),
@@ -497,7 +499,7 @@ impl Editor {
             .map(|p| p.display().to_string())
             .unwrap_or_else(|| "Untitled".to_string());
         let mark = if self.is_dirty() { " •" } else { "" };
-        format!("{name}{mark} — ters")
+        format!("{name}{mark} — {}", crate::menus::APP_NAME)
     }
 
     // ------------------------------------------------------------------

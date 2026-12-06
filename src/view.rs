@@ -8,7 +8,8 @@ use gpui::{
     App, Bounds, Context, CursorStyle, Element, ElementId, ElementInputHandler, GlobalElementId,
     Hitbox, HitboxBehavior, IntoElement, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, PaintQuad, PathBuilder, Pixels, Point, Render, ScrollDelta, ScrollWheelEvent,
-    SharedString, Size, Style, Window, canvas, div, fill, point, prelude::*, px, relative, size,
+    SharedString, Size, Style, Window, canvas, div, fill, point, prelude::*, px, relative, rgba,
+    size,
 };
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -91,6 +92,7 @@ impl Render for Editor {
             .size_full()
             .flex()
             .flex_col()
+            .relative()
             .bg(theme.bg)
             .text_color(theme.text)
             .font_family(UI_FONT)
@@ -152,6 +154,7 @@ impl Render for Editor {
                 on_save_as,
                 on_close_window,
                 on_quit,
+                on_about,
                 on_undo,
                 on_redo,
                 on_select_all,
@@ -223,11 +226,94 @@ impl Render for Editor {
             panes = panes.child(self.markdown.render(&self.text, &theme, font_size));
         }
 
-        root.child(panes).child(self.render_status_bar(&theme, cx))
+        let root = root.child(panes).child(self.render_status_bar(&theme, cx));
+        if self.about_open {
+            root.child(self.render_about(&theme, cx))
+        } else {
+            root
+        }
     }
 }
 
 impl Editor {
+    fn render_about(&self, theme: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .id("about-overlay")
+            .debug_selector(|| "about-overlay".into())
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(rgba(0x00000099))
+            .occlude()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| this.close_about(window, cx)),
+            )
+            .child(
+                div()
+                    .id("about-dialog")
+                    .debug_selector(|| "about-dialog".into())
+                    .on_any_mouse_down(|_, _, cx| cx.stop_propagation())
+                    .w(px(420.0))
+                    .p_6()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .gap_2()
+                    .text_center()
+                    .bg(theme.panel)
+                    .border_1()
+                    .border_color(theme.border)
+                    .rounded_lg()
+                    .shadow_lg()
+                    .child(
+                        div()
+                            .text_size(px(30.0))
+                            .font_weight(gpui::FontWeight::BOLD)
+                            .text_color(theme.text)
+                            .child(crate::menus::APP_NAME),
+                    )
+                    .child(
+                        div()
+                            .text_color(theme.accent)
+                            .child(format!("Version {}", env!("CARGO_PKG_VERSION"))),
+                    )
+                    .child(
+                        div()
+                            .text_color(theme.dim)
+                            .child("A small text editor built with GPUI."),
+                    )
+                    .child(
+                        div()
+                            .mt_3()
+                            .text_size(px(12.0))
+                            .text_color(theme.faint)
+                            .child("Free and open source under the MIT license."),
+                    )
+                    .child(
+                        div()
+                            .id("about-close")
+                            .debug_selector(|| "about-close".into())
+                            .mt_4()
+                            .px_4()
+                            .py_2()
+                            .rounded_md()
+                            .bg(theme.hover)
+                            .text_color(theme.text)
+                            .cursor_pointer()
+                            .hover(move |style| style.bg(theme.border))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.close_about(window, cx);
+                            }))
+                            .child("Close"),
+                    ),
+            )
+    }
+
     fn render_toolbar(&self, theme: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
         let active = self.markdown.open;
         let color = if active { theme.accent } else { theme.dim };
@@ -542,6 +628,20 @@ impl Editor {
 
     fn on_quit(&mut self, _: &QuitApp, window: &mut Window, cx: &mut Context<Self>) {
         self.confirm_unsaved(window, cx, PendingAction::Quit);
+    }
+
+    fn on_about(&mut self, _: &ShowAbout, window: &mut Window, cx: &mut Context<Self>) {
+        self.about_open = true;
+        window.focus(&self.focus_handle);
+        cx.notify();
+    }
+
+    fn close_about(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.about_open {
+            self.about_open = false;
+            window.focus(&self.focus_handle);
+            cx.notify();
+        }
     }
 
     fn on_undo(&mut self, _: &Undo, _window: &mut Window, cx: &mut Context<Self>) {
@@ -932,7 +1032,10 @@ impl Editor {
     }
 
     fn on_dismiss(&mut self, _: &Dismiss, _window: &mut Window, cx: &mut Context<Self>) {
-        if self.goto.is_some() {
+        if self.about_open {
+            self.about_open = false;
+            cx.notify();
+        } else if self.goto.is_some() {
             self.goto = None;
             cx.notify();
         } else if self.find.open {

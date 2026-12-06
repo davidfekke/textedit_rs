@@ -5428,10 +5428,11 @@ dependencies = [
 
 [[package]]
 name = "textedit_rs"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "gpui",
+ "objc",
  "pulldown-cmark",
  "unicode-segmentation",
 ]

@@ -12,6 +12,7 @@ actions!(
         SaveAs,
         CloseWindow,
         QuitApp,
+        ShowAbout,
         // Edit
         Undo,
         Redo,

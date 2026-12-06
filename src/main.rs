@@ -30,7 +30,23 @@ use gpui::{
 use crate::actions::*;
 use crate::editor::{Editor, PendingAction};
 
+#[cfg(target_os = "macos")]
+fn set_macos_app_name(name: &str) {
+    use objc::{class, msg_send, sel, sel_impl};
+    unsafe {
+        let c_name = std::ffi::CString::new(name).unwrap();
+        let ns_string: *mut objc::runtime::Object =
+            msg_send![class!(NSString), stringWithUTF8String: c_name.as_ptr()];
+        let process_info: *mut objc::runtime::Object =
+            msg_send![class!(NSProcessInfo), processInfo];
+        let _: () = msg_send![process_info, setProcessName: ns_string];
+    }
+}
+
 fn main() -> anyhow::Result<()> {
+    #[cfg(target_os = "macos")]
+    set_macos_app_name(menus::APP_NAME);
+
     let mut path: Option<PathBuf> = None;
     let mut show_help = false;
     let mut show_version = false;

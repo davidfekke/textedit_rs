@@ -1,8 +1,8 @@
-# ters
+# Ters
 
 A small, cross-platform GUI text editor written in Rust with [GPUI](https://crates.io/crates/gpui).
 
-`ters` is deliberately simple: one window, one buffer, no plugins. It opens a file
+`Ters` is deliberately simple: one window, one buffer, no plugins. It opens a file
 from the command line, gives you the editing basics you expect from a desktop
 editor, and stays out of the way.
 
@@ -13,7 +13,8 @@ ters .bashrc
 ## Features
 
 - Open, create, save and save-as files with native file dialogs.
-- File, Edit, Find and View menus on macOS, Windows and Linux.
+- Native macOS menus, plus an in-window File, Edit, Find, View and Help menu bar on Windows and Linux.
+- About Ters dialog with the application version.
 - Undo/redo with sensible typing groups.
 - Cut, copy, paste and select-all using the system clipboard.
 - Mouse selection, double-click word selection and triple-click line selection.
@@ -73,19 +74,19 @@ path the first time you save. With no arguments it opens an untitled buffer.
 
 ### macOS application bundle
 
-On macOS you can build a double-clickable `ters.app` with a Dock icon:
+On macOS you can build a double-clickable `Ters.app` with a Dock icon:
 
 ```sh
 ./scripts/bundle-macos.sh
-open dist/ters.app
+open dist/Ters.app
 ```
 
-The bundle is written to `dist/ters.app`; drag it into `/Applications` if you
+The bundle is written to `dist/Ters.app`; drag it into `/Applications` if you
 want it alongside your other apps. To open a file with the bundled app from the
 terminal, pass an absolute path:
 
 ```sh
-open dist/ters.app --args "$PWD/.bashrc"
+open dist/Ters.app --args "$PWD/.bashrc"
 ```
 
 The icon is generated from `assets/icon.svg`. If you edit the SVG, rebuild the
@@ -108,10 +109,11 @@ on macOS and the X11/Wayland development libraries on Linux). The binary is not
 bundled as a `.app`, `.exe` installer or Linux package; `cargo install` is enough
 for everyday command-line use.
 
-On macOS, menus appear in the system menu bar, with File beside the `ters`
-application menu. On Windows and Linux, the menu bar appears at the top of the
-editor window. File provides New, Open, Save, Save As, Close Window and Quit;
-these commands use the same unsaved-changes prompts as the keyboard shortcuts.
+On macOS, menus appear in the system menu bar, with File beside the `Ters`
+application menu. The `Ters` menu contains About Ters and Quit. On Windows and
+Linux, the menu bar appears at the top of the editor window. File provides New,
+Open, Save, Save As, Close Window and Quit; these commands use the same
+unsaved-changes prompts as the keyboard shortcuts. Help provides About Ters.
 On Windows and Linux, `Alt+F` or `F10` opens the menu. Use arrow keys to navigate,
 `Enter` to choose a command, or `Escape` to return to the editor.
 

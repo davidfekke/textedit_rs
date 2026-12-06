@@ -4,6 +4,10 @@ use gpui::{Menu, MenuItem};
 
 use crate::actions::*;
 
+/// Capitalized application name used by the GUI. The command-line binary stays
+/// `ters`.
+pub const APP_NAME: &str = "Ters";
+
 #[cfg(any(not(target_os = "macos"), test))]
 pub fn editor_menus() -> Vec<Menu> {
     editor_menus_with_word_wrap(false)
@@ -86,11 +90,15 @@ pub fn native_menus() -> Vec<Menu> {
 pub fn native_menus_with_word_wrap(word_wrap: bool) -> Vec<Menu> {
     let mut menus = Vec::new();
     // AppKit reserves the first menu for the application name. Without this,
-    // File's commands appear under "ters" and there is no visible File menu.
+    // File's commands appear under "Ters" and there is no visible File menu.
     #[cfg(target_os = "macos")]
     menus.push(Menu {
-        name: "ters".into(),
-        items: vec![MenuItem::action("Quit ters", QuitApp)],
+        name: APP_NAME.into(),
+        items: vec![
+            MenuItem::action(format!("About {APP_NAME}"), ShowAbout),
+            MenuItem::separator(),
+            MenuItem::action(format!("Quit {APP_NAME}"), QuitApp),
+        ],
     });
     menus.extend(editor_menus_with_word_wrap(word_wrap));
     menus
